@@ -1,7 +1,9 @@
 __pycache__/
-*.pyc
-.pytest_cache/
-*.sqlite3*
+*.py[cod]
+*.sqlite3
+*.sqlite3-*
+*.db
 *.zip
+*.log
 .env
-Daten/
+huawei_bat_import/

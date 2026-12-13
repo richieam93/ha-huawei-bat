@@ -1,0 +1,30 @@
+type: markdown
+title: Huawei LUNA – Historische Zellspannungen
+content: |-
+  **Archivdaten – keine Live-Zellspannungen.** Proprietäres Logformat experimentell dekodiert. Zeit als UTC interpretiert.
+  {% set ns = namespace(count=0) %}
+  {% for e in integration_entities('huawei_bat') | sort if state_attr(e,'huawei_bat_metric') == 'historical_delta' %}
+    {% set ns.count = ns.count + 1 %}
+    {% set cells = state_attr(e,'cells_mv') %}
+  ### {{ state_attr(e,'serial_number') }}
+  Messzeit: {{ state_attr(e,'sample_time_utc') }} · {{ state_attr(e,'sample_count') }} Datensätze  
+  {% if cells %}
+  **Δ {{ (cells | max) - (cells | min) }} mV** · {{ cells | min }}–{{ cells | max }} mV
+
+  | Zelle | mV | Differenz zu Min. |
+  |---|---:|---|
+  {% set lo = cells | min %}{% set hi = cells | max -%}
+  {% for v in cells %}| {{ loop.index }} | {{ v }} | {{ '█' * (((v-lo)*12 / ([hi-lo,1] | max)) | int) }} {{ v-lo }} |
+  {% endfor %}
+  {% else %}Kein eindeutiger letzter Datensatz (Konflikt).{% endif %}
+  {% set days = state_attr(e,'daily_30d') or [] %}
+  {% if days %}
+  **Tageswerte der letzten 30 Tage (UTC)**
+
+  | Datum | Min. mV | Max. mV | Max. Δ mV |
+  |---|---:|---:|---:|
+  {% for d in days %}| {{ d.day }} | {{ d.min_mv }} | {{ d.max_mv }} | {{ d.max_delta_mv }} |
+  {% endfor %}
+  {% else %}Keine archivierten Tageswerte der letzten 30 Tage.{% endif %}
+  {% endfor %}
+  {% if ns.count == 0 %}Noch keine historischen Zellwerte importiert.{% endif %}

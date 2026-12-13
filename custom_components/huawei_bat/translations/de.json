@@ -1,1 +1,120 @@
-{"config":{"step":{"user":{"title":"Huawei Battery Monitor","description":"Verwendet ausschliesslich vorhandene Messwerte der Huawei-Solar-Integration. Keine zusätzliche Modbus-Verbindung. Gewünschte Pack-Sensoren zuerst in Huawei Solar aktivieren."}},"abort":{"already_configured":"Huawei Battery Monitor ist bereits eingerichtet."}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Huawei Battery Monitor",
+        "description": "Verwendet ausschliesslich vorhandene Messwerte der Huawei-Solar-Integration. Keine zusätzliche Modbus-Verbindung. Gewünschte Pack-Sensoren zuerst in Huawei Solar aktivieren."
+      }
+    },
+    "abort": {
+      "already_configured": "Huawei Battery Monitor ist bereits eingerichtet."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "soc": {
+        "name": "Ladezustand"
+      },
+      "voltage": {
+        "name": "Packspannung"
+      },
+      "current": {
+        "name": "Packstrom"
+      },
+      "power": {
+        "name": "Packleistung"
+      },
+      "temperature_min": {
+        "name": "Minimale Temperatur"
+      },
+      "temperature_max": {
+        "name": "Maximale Temperatur"
+      },
+      "temperature_spread": {
+        "name": "Temperaturdifferenz"
+      },
+      "serial_number": {
+        "name": "Seriennummer"
+      },
+      "firmware_version": {
+        "name": "Firmwareversion"
+      },
+      "working_status": {
+        "name": "Betriebsstatus"
+      },
+      "soh_calibration_status": {
+        "name": "SOH-Kalibrierstatus"
+      },
+      "total_charge": {
+        "name": "Ladeenergie gesamt"
+      },
+      "total_discharge": {
+        "name": "Entladeenergie gesamt"
+      },
+      "source_status": {
+        "name": "Datenquellenstatus"
+      },
+      "overview_slots": {
+        "name": "Registrierte Packpositionen"
+      },
+      "overview_confirmed": {
+        "name": "Bestätigte Module"
+      },
+      "overview_unconfirmed": {
+        "name": "Unbestätigte Positionen"
+      },
+      "overview_source": {
+        "name": "Quellenstatus"
+      },
+      "overview_disabled_sources": {
+        "name": "Deaktivierte Quellen"
+      },
+      "overview_available_sources": {
+        "name": "Verfügbare Quellen"
+      },
+      "historical_delta": {
+        "name": "Zelldifferenz Archiv"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Huawei Battery Monitor",
+        "menu_options": {
+          "sources": "Batteriequellen aktivieren",
+          "import_history": "Historische Daten importieren"
+        }
+      },
+      "sources": {
+        "title": "Batteriequellen auswählen",
+        "description": "Registrierte Positionen: {slots}. Von Huawei Solar standardmässig deaktivierte Quellen: {count}. Zunächst nur wenige Positionen wählen. Keine zusätzliche Modbus-Verbindung.",
+        "data": {
+          "slots": "Batteriepositionen",
+          "fields": "Messgrössen"
+        }
+      },
+      "confirm": {
+        "title": "Aktivierung bestätigen",
+        "description": "Es werden {count} standardmässig deaktivierte Quellen aktiviert. Huawei Solar kann dadurch neu geladen werden und zusätzliche Register lesen. Manuell deaktivierte Quellen bleiben unverändert.",
+        "data": {
+          "confirm": "Auswahl aktivieren"
+        }
+      },
+      "import_history": {
+        "title": "Historisches Archiv importieren",
+        "description": "ZIP oder v0.8 SQLite-Datei in /config/huawei_bat_import/ ablegen. Nur Dateinamen eingeben. Experimentelle historische Zellwerte, keine Livewerte.",
+        "data": {
+          "filename": "Dateiname"
+        }
+      },
+      "import_done": {
+        "title": "Import abgeschlossen",
+        "description": "{count} neue eindeutige Datensätze. {packs} archivierte Seriennummern insgesamt."
+      }
+    },
+    "error": {
+      "import_failed": "Import fehlgeschlagen. Dateiname, Ordner, Dateigrösse und Format prüfen."
+    }
+  }
+}

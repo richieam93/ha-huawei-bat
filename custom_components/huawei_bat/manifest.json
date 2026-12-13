@@ -1,13 +1,17 @@
 {
   "domain": "huawei_bat",
   "name": "Huawei Battery Monitor",
-  "codeowners": ["@richieam93"],
+  "codeowners": [
+    "@richieam93"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/richieam93/ha-huawei-bat",
   "integration_type": "service",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/richieam93/ha-huawei-bat/issues",
-  "after_dependencies": ["huawei_solar"],
+  "after_dependencies": [
+    "huawei_solar"
+  ],
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

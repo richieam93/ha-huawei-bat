@@ -1,0 +1,34 @@
+type: markdown
+title: Huawei LUNA – Batterien
+content: |-
+  {% set ns = namespace(slots=[], sensors=[]) %}
+  {% for e in integration_entities('huawei_bat') | sort %}
+    {% set slot = state_attr(e, 'huawei_bat_slot') %}
+    {% if slot and state_attr(e, 'huawei_bat_metric') == 'source_status' %}
+      {% set ns.slots = ns.slots + [e] %}
+    {% endif %}
+    {% if slot %}{% set ns.sensors = ns.sensors + [e] %}{% endif %}
+  {% endfor %}
+  {% macro val(slot, metric, unit='') -%}
+    {%- set found = namespace(v='–') -%}
+    {%- for e in ns.sensors if state_attr(e, 'huawei_bat_slot') == slot and state_attr(e, 'huawei_bat_metric') == metric -%}
+      {%- if has_value(e) -%}{%- set found.v = states(e) ~ unit -%}{%- endif -%}
+    {%- endfor -%}
+    {{- found.v -}}
+  {%- endmacro %}
+  **{{ ns.slots | length }} registrierte Batteriepositionen** · HA-Quellen, keine zweite Modbus-Verbindung
+
+  {% if not ns.slots %}Keine Batteriepositionen erkannt. Huawei Battery Monitor prüfen.{% endif %}
+  {% for e in ns.slots %}
+    {% set slot = state_attr(e, 'huawei_bat_slot') %}
+    {% set p = val(slot, 'soc') %}
+    {% set n = p | float(-1) %}
+    {% set fill = ((n / 10) | round(0, 'floor') | int) if 0 <= n <= 100 else 0 %}
+    {% set status = states(e) %}
+  **{{ state_attr(e,'inverter') }} · Turm {{ state_attr(e,'tower') }} / Pack {{ state_attr(e,'pack') }}**  
+  {{ '🟢' if status == 'available' else '🟡' if status in ['partial','identity_unconfirmed'] else '⚪' }} {{ val(slot,'serial_number') }} · {{ {'available':'Daten verfügbar','partial':'Teilweise verfügbar','identity_unconfirmed':'Identität nicht bestätigt','no_data':'Keine Daten','sources_disabled':'Quellen deaktiviert','no_sources':'Keine Quellen'}.get(status,status) }}  
+  {% if n >= 0 and n <= 100 %}{{ '█' * fill }}{{ '░' * (10-fill) }} **{{ p }} %**{% else %}SOC –{% endif %}  
+  {{ val(slot,'voltage',' V') }} · {{ val(slot,'current',' A') }} · {{ val(slot,'power',' W') }} · {{ val(slot,'temperature_max',' °C') }}  
+  Quellen: {{ state_attr(e,'available_sources') }} / {{ state_attr(e,'enabled_sources') }} aktiv verfügbar ({{ state_attr(e,'registered_sources') }} registriert)
+
+  {% endfor %}

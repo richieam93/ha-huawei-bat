@@ -1,1 +1,120 @@
-{"config":{"step":{"user":{"title":"Huawei Battery Monitor","description":"Uses existing Huawei Solar sensor values only. No additional Modbus connection. Enable the desired pack sensors in Huawei Solar first."}},"abort":{"already_configured":"Huawei Battery Monitor is already configured."}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Huawei Battery Monitor",
+        "description": "Uses existing Huawei Solar sensor values only. No additional Modbus connection. Enable the desired pack sensors in Huawei Solar first."
+      }
+    },
+    "abort": {
+      "already_configured": "Huawei Battery Monitor is already configured."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "soc": {
+        "name": "SOC"
+      },
+      "voltage": {
+        "name": "Pack voltage"
+      },
+      "current": {
+        "name": "Pack current"
+      },
+      "power": {
+        "name": "Pack power"
+      },
+      "temperature_min": {
+        "name": "Minimum temperature"
+      },
+      "temperature_max": {
+        "name": "Maximum temperature"
+      },
+      "temperature_spread": {
+        "name": "Temperature spread"
+      },
+      "serial_number": {
+        "name": "Serial number"
+      },
+      "firmware_version": {
+        "name": "Firmware"
+      },
+      "working_status": {
+        "name": "Working status"
+      },
+      "soh_calibration_status": {
+        "name": "SOH calibration status"
+      },
+      "total_charge": {
+        "name": "Total charge"
+      },
+      "total_discharge": {
+        "name": "Total discharge"
+      },
+      "source_status": {
+        "name": "Source status"
+      },
+      "overview_slots": {
+        "name": "Registered pack slots"
+      },
+      "overview_confirmed": {
+        "name": "Confirmed unique packs"
+      },
+      "overview_unconfirmed": {
+        "name": "Unconfirmed slots"
+      },
+      "overview_source": {
+        "name": "Source status"
+      },
+      "overview_disabled_sources": {
+        "name": "Disabled sources"
+      },
+      "overview_available_sources": {
+        "name": "Available sources"
+      },
+      "historical_delta": {
+        "name": "Historical cell spread"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Huawei Battery Monitor",
+        "menu_options": {
+          "sources": "Enable battery sources",
+          "import_history": "Import historical data"
+        }
+      },
+      "sources": {
+        "title": "Select battery sources",
+        "description": "Registered positions: {slots}. Integration-disabled sources: {count}. Start with only a few slots. No additional Modbus connection.",
+        "data": {
+          "slots": "Battery slots",
+          "fields": "Metrics"
+        }
+      },
+      "confirm": {
+        "title": "Confirm activation",
+        "description": "{count} integration-disabled sources will be enabled. Huawei Solar may reload and perform additional register reads. User-disabled entities remain unchanged.",
+        "data": {
+          "confirm": "Enable selection"
+        }
+      },
+      "import_history": {
+        "title": "Import historical archive",
+        "description": "Place a ZIP or v0.8 SQLite file in /config/huawei_bat_import/. Enter only the filename. Experimental historical cell values, not live.",
+        "data": {
+          "filename": "Filename"
+        }
+      },
+      "import_done": {
+        "title": "Import complete",
+        "description": "{count} new distinct records. {packs} archived serial numbers in total."
+      }
+    },
+    "error": {
+      "import_failed": "Import failed. Check filename, folder, file size and format."
+    }
+  }
+}
