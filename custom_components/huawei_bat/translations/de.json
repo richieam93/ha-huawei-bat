@@ -1,0 +1,1 @@
+{"config":{"step":{"user":{"title":"Huawei Battery Monitor","description":"Verwendet ausschliesslich vorhandene Messwerte der Huawei-Solar-Integration. Keine zusätzliche Modbus-Verbindung. Gewünschte Pack-Sensoren zuerst in Huawei Solar aktivieren."}},"abort":{"already_configured":"Huawei Battery Monitor ist bereits eingerichtet."}}}

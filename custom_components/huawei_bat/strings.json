@@ -1,0 +1,1 @@
+{"config":{"step":{"user":{"title":"Huawei Battery Monitor","description":"Uses existing Huawei Solar sensor values only. No additional Modbus connection. Enable the desired pack sensors in Huawei Solar first."}},"abort":{"already_configured":"Huawei Battery Monitor is already configured."}}}
