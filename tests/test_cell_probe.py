@@ -99,6 +99,49 @@ class TestCellProbe(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(d.update_lock.locked())
         d.client.read_holding_registers.assert_not_awaited()
 
+    async def test_wait_limit_is_configurable_and_queues(self):
+        d = FakeDevice([3200]*16)
+        async with d.update_lock:
+            task = asyncio.create_task(m.probe_once(
+                d, 38464, [{'voltage_v': 51.2}], wait_seconds=0.5))
+            await asyncio.sleep(0.03)
+            self.assertFalse(task.done())
+            d.client.read_holding_registers.assert_not_awaited()
+        result = await task
+        self.assertEqual(result['lock_wait_limit_seconds'], 0.5)
+        self.assertTrue(result['lock_busy_at_start'])
+        self.assertTrue(result['network_read'])
+        d.client.read_holding_registers.assert_awaited_once()
+
+    async def test_shared_lock_inventory(self):
+        a, b, c = (FakeDevice([]) for _ in range(3))
+        b.update_lock = a.update_lock
+        devices = [('a', a), ('b', b), ('c', c)]
+        async with a.update_lock:
+            self.assertEqual(m.lock_inventory(devices, a),
+                             {'update_lock_locked': True, 'shared_lock_with': ['b']})
+            self.assertEqual(m.lock_inventory(devices, c),
+                             {'update_lock_locked': False, 'shared_lock_with': []})
+
+    async def test_reloaded_upstream_during_wait_is_not_used(self):
+        d = FakeDevice([3300]*16)
+        async with d.update_lock:
+            task = asyncio.create_task(m.probe_once(
+                d, 38464, [{'voltage_v': 52}], still_current=lambda: False))
+            await asyncio.sleep(0)
+        result = await task
+        self.assertEqual(result['status'], 'upstream_device_replaced')
+        self.assertFalse(result['network_read'])
+        self.assertFalse(d.update_lock.locked())
+        d.client.read_holding_registers.assert_not_awaited()
+
+    async def test_invalid_wait_limit_never_reads(self):
+        d = FakeDevice([3300]*16)
+        for wait in (0, -1, 181, True, '120', float('nan')):
+            result = await m.probe_once(d, 38464, [{'voltage_v': 52}], wait_seconds=wait)
+            self.assertEqual(result['status'], 'invalid_wait_seconds')
+        d.client.read_holding_registers.assert_not_awaited()
+
     async def test_no_read_outside_range(self):
         d=FakeDevice([3300]*16)
         for a in (0,38463,38545,65535):

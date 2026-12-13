@@ -5,13 +5,15 @@ No confirmed cell map exists. Responses are candidates only, never sensor data.
 import asyncio
 from datetime import datetime, timezone
 import math
+from importlib import metadata
 import time
 
 FIRST_ADDRESS = 38464
 LAST_ADDRESS = 38559
 WORDS = 16
 COOLDOWN = 120
-LOCK_WAIT_SECONDS = 20
+LOCK_WAIT_SECONDS = 120
+MAX_LOCK_WAIT_SECONDS = 180
 
 
 def valid_address(address):
@@ -42,8 +44,33 @@ def supports_raw_read(dev):
             and asyncio.iscoroutinefunction(getattr(client, "read_holding_registers", None)))
 
 
-async def probe_once(dev, address, pack_voltages, refresh_pack_voltages=None):
+def library_versions():
+    versions = {}
+    for name in ("huawei-solar", "tmodbus"):
+        try:
+            versions[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            versions[name] = None
+    return versions
+
+
+def lock_inventory(devices, dev):
+    lock = getattr(dev, "update_lock", None)
+    if not isinstance(lock, asyncio.Lock):
+        return {"update_lock_locked": None, "shared_lock_with": []}
+    return {"update_lock_locked": lock.locked(),
+            "shared_lock_with": [sn for sn, other in devices
+                                 if other is not dev and getattr(other, "update_lock", None) is lock]}
+
+
+async def probe_once(dev, address, pack_voltages, refresh_pack_voltages=None,
+                     wait_seconds=None, still_current=None):
     report = {"start_address": address, "quantity": WORDS, "network_read": False, "verified": False}
+    wait_seconds = LOCK_WAIT_SECONDS if wait_seconds is None else wait_seconds
+    if type(wait_seconds) is not int and type(wait_seconds) is not float:
+        return {**report, "status": "invalid_wait_seconds"}
+    if not 0 < wait_seconds <= MAX_LOCK_WAIT_SECONDS:
+        return {**report, "status": "invalid_wait_seconds"}
     if not valid_address(address):
         return {**report, "status": "address_outside_experimental_range"}
     if not supports_raw_read(dev):
@@ -54,17 +81,22 @@ async def probe_once(dev, address, pack_voltages, refresh_pack_voltages=None):
     # bypass its lock. Only the lock acquisition has this timeout.
     update_lock = dev.update_lock
     client = dev.client
+    report["lock_wait_limit_seconds"] = wait_seconds
+    report["lock_busy_at_start"] = update_lock.locked()
     started = time.monotonic()
     try:
-        async with asyncio.timeout(LOCK_WAIT_SECONDS):
+        async with asyncio.timeout(wait_seconds):
             await update_lock.acquire()
     except TimeoutError:
         return {**report, "status": "upstream_lock_timeout",
-                "lock_wait_seconds": round(time.monotonic() - started, 3)}
+                "lock_wait_seconds": round(time.monotonic() - started, 3),
+                "lock_busy_at_timeout": update_lock.locked()}
     try:
         report["lock_wait_seconds"] = round(time.monotonic() - started, 3)
         if refresh_pack_voltages is not None:
             pack_voltages = refresh_pack_voltages()
+        if (still_current is not None and not still_current()):
+            return {**report, "status": "upstream_device_replaced"}
         if (getattr(dev, "update_lock", None) is not update_lock
                 or getattr(dev, "client", None) is not client
                 or not pack_voltages or getattr(client, "connected", None) is not True):
@@ -138,10 +170,12 @@ def async_setup_cell_probe(hass):
                    if str(getattr(dev, "model_name", "")).startswith("SUN2000")]
         report = {"status": "inventory_only", "verified": False, "network_read": False,
                   "candidate_range": [FIRST_ADDRESS, LAST_ADDRESS],
+                  "library_versions": await hass.async_add_executor_job(library_versions),
                   "devices": [{"inverter": sn, "unit_id": unit_id(dev),
                                "model": str(dev.model_name), "api_supported": supports_raw_read(dev),
                                "connected": getattr(getattr(dev, "client", None), "connected", None) is True,
-                               "pack_voltages": current_pack_voltages(hass, sn)} for sn,dev in devices]}
+                               "pack_voltages": current_pack_voltages(hass, sn),
+                               **lock_inventory(devices, dev)} for sn,dev in devices]}
         if not call.data.get("test_read", False):
             return report
         # Require a selected inverter; no implicit choice or mass scan.
@@ -155,7 +189,11 @@ def async_setup_cell_probe(hass):
             sn,dev = matches[0]
             result = await probe_once(dev, call.data.get("start_address", FIRST_ADDRESS),
                                       current_pack_voltages(hass, sn),
-                                      refresh_pack_voltages=lambda: current_pack_voltages(hass, sn))
+                                      refresh_pack_voltages=lambda: current_pack_voltages(hass, sn),
+                                      wait_seconds=call.data.get("wait_seconds", LOCK_WAIT_SECONDS),
+                                      still_current=lambda: any(
+                                          live_sn == sn and live_dev is dev for live_sn, live_dev in
+                                          runtime_devices(hass.config_entries.async_entries("huawei_solar"))))
             if result["network_read"]:
                 last_read = time.monotonic()
             return {**report, "selected_inverter": sn, **result}
@@ -163,5 +201,6 @@ def async_setup_cell_probe(hass):
     hass.services.async_register(DOMAIN, "cell_probe", handle,
         schema=vol.Schema({vol.Optional("test_read",default=False):bool,
                            vol.Optional("inverter"):str,
-                           vol.Optional("start_address",default=FIRST_ADDRESS):vol.All(int,vol.Range(min=FIRST_ADDRESS,max=LAST_ADDRESS-WORDS+1))}),
+                           vol.Optional("start_address",default=FIRST_ADDRESS):vol.All(int,vol.Range(min=FIRST_ADDRESS,max=LAST_ADDRESS-WORDS+1)),
+                           vol.Optional("wait_seconds",default=LOCK_WAIT_SECONDS):vol.All(int,vol.Range(min=1,max=MAX_LOCK_WAIT_SECONDS))}),
         supports_response=SupportsResponse.ONLY)
