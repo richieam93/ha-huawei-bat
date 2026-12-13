@@ -1,0 +1,40 @@
+modbus_diagnostics:
+  name: Modbus-Diagnose
+  description: Prüft die installierte Huawei-Bibliothek und optional einmalig das Modellregister über den vorhandenen Client. Keine zweite Verbindung, keine Schreibzugriffe.
+  fields:
+    test_read:
+      name: Modellregister einmal lesen
+      description: Nur nach stabiler Huawei-Kommunikation aktivieren. Standardmässig reine lokale Bestandesaufnahme.
+      default: false
+      selector:
+        boolean:
+    inverter:
+      name: Wechselrichter-Seriennummer
+      description: Exakte Seriennummer aus der Bestandesaufnahme; nur für den optionalen Lesetest notwendig.
+      selector:
+        text:
+cell_probe:
+  name: 16 Zellspannungen suchen (experimentell)
+  description: Lokale Bestandesaufnahme oder genau ein manueller FC03-Lesetest. Registeradresse unbestätigt, keine Live-Sensoren und keine zweite Verbindung.
+  fields:
+    test_read:
+      name: Experimentellen Lesetest ausführen
+      description: Erst bei stabiler Huawei-Kommunikation einschalten. Sonst nur lokale Bestandesaufnahme.
+      default: false
+      selector:
+        boolean:
+    inverter:
+      name: Wechselrichter-Seriennummer
+      description: Exakt aus der Bestandesaufnahme übernehmen.
+      selector:
+        text:
+    start_address:
+      name: Experimentelle Startadresse
+      description: Erster Versuch 38464. Es werden jeweils 16 Register gelesen. Keine bestätigte Zellzuordnung.
+      default: 38464
+      selector:
+        number:
+          min: 38464
+          max: 38544
+          step: 1
+          mode: box
