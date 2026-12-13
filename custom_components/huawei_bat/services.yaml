@@ -15,7 +15,7 @@ modbus_diagnostics:
         text:
 cell_probe:
   name: 16 Zellspannungen suchen (experimentell)
-  description: Lokale Bestandesaufnahme oder genau ein manueller FC03-Lesetest. Registeradresse unbestätigt, keine Live-Sensoren und keine zweite Verbindung.
+  description: Lokale Bestandesaufnahme oder genau ein manueller FC03-Lesetest nach bis zu 20 Sekunden Wartezeit auf den Huawei-Solar-Update-Lock. Registeradresse unbestätigt, keine Live-Sensoren und keine zweite Verbindung.
   fields:
     test_read:
       name: Experimentellen Lesetest ausführen

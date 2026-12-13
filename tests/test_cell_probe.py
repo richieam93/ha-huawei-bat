@@ -2,7 +2,7 @@ import asyncio
 import importlib.util
 from pathlib import Path
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 p = Path(__file__).resolve().parents[1] / 'custom_components/huawei_bat/cell_probe.py'
 spec = importlib.util.spec_from_file_location('cell_probe', p)
@@ -43,11 +43,60 @@ class TestCellProbe(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await m.probe_once(d,38464,[{'voltage_v':52}]))['network_read'])
         d.client.read_holding_registers.assert_not_awaited()
 
-    async def test_no_read_when_upstream_busy(self):
+    async def test_waits_for_upstream_and_reads_once(self):
         d=FakeDevice([3300]*16)
         async with d.update_lock:
-            result=await m.probe_once(d,38464,[{'voltage_v':52}])
-        self.assertEqual(result['status'],'upstream_busy_retry_later')
+            task=asyncio.create_task(m.probe_once(d,38464,[{'voltage_v':52.8}]))
+            await asyncio.sleep(0)
+            self.assertFalse(task.done())
+            d.client.read_holding_registers.assert_not_awaited()
+        result=await task
+        self.assertEqual(result['status'],'unverified_cell_candidate')
+        self.assertTrue(result['network_read'])
+        self.assertGreaterEqual(result['lock_wait_seconds'],0)
+        d.client.read_holding_registers.assert_awaited_once()
+        self.assertFalse(d.update_lock.locked())
+
+    async def test_timeout_does_not_release_upstream_lock(self):
+        d=FakeDevice([3300]*16)
+        async with d.update_lock:
+            with patch.object(m,'LOCK_WAIT_SECONDS',0.01):
+                result=await m.probe_once(d,38464,[{'voltage_v':52}])
+            self.assertTrue(d.update_lock.locked())
+        self.assertEqual(result['status'],'upstream_lock_timeout')
+        self.assertFalse(result['network_read'])
+        d.client.read_holding_registers.assert_not_awaited()
+        async with d.update_lock:
+            self.assertTrue(d.update_lock.locked())
+
+    async def test_disconnect_during_wait(self):
+        d=FakeDevice([3300]*16)
+        async with d.update_lock:
+            task=asyncio.create_task(m.probe_once(d,38464,[{'voltage_v':52}]))
+            await asyncio.sleep(0)
+            d.client.connected=False
+        result=await task
+        self.assertEqual(result['status'],'no_healthy_shared_connection')
+        d.client.read_holding_registers.assert_not_awaited()
+        self.assertFalse(d.update_lock.locked())
+
+    async def test_pack_voltage_rechecked_after_wait(self):
+        d=FakeDevice([3300]*16)
+        result=await m.probe_once(d,38464,[{'voltage_v':52}],lambda:[])
+        self.assertEqual(result['status'],'no_healthy_shared_connection')
+        self.assertFalse(result['network_read'])
+        d.client.read_holding_registers.assert_not_awaited()
+        self.assertFalse(d.update_lock.locked())
+
+    async def test_cancelled_wait_does_not_release_upstream_lock(self):
+        d=FakeDevice([3300]*16)
+        async with d.update_lock:
+            task=asyncio.create_task(m.probe_once(d,38464,[{'voltage_v':52}]))
+            await asyncio.sleep(0)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            self.assertTrue(d.update_lock.locked())
         d.client.read_holding_registers.assert_not_awaited()
 
     async def test_no_read_outside_range(self):

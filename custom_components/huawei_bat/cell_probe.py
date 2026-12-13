@@ -11,6 +11,7 @@ FIRST_ADDRESS = 38464
 LAST_ADDRESS = 38559
 WORDS = 16
 COOLDOWN = 120
+LOCK_WAIT_SECONDS = 20
 
 
 def valid_address(address):
@@ -41,7 +42,7 @@ def supports_raw_read(dev):
             and asyncio.iscoroutinefunction(getattr(client, "read_holding_registers", None)))
 
 
-async def probe_once(dev, address, pack_voltages):
+async def probe_once(dev, address, pack_voltages, refresh_pack_voltages=None):
     report = {"start_address": address, "quantity": WORDS, "network_read": False, "verified": False}
     if not valid_address(address):
         return {**report, "status": "address_outside_experimental_range"}
@@ -49,10 +50,24 @@ async def probe_once(dev, address, pack_voltages):
         return {**report, "status": "unsupported_shared_client_api"}
     if not pack_voltages or getattr(dev.client, "connected", None) is not True:
         return {**report, "status": "no_healthy_shared_connection"}
-    if dev.update_lock.locked():
-        return {**report, "status": "upstream_busy_retry_later"}
-    async with dev.update_lock:
-        if getattr(dev.client, "connected", None) is not True:
+    # Wait for the upstream batch to finish; do not cancel the batch or
+    # bypass its lock. Only the lock acquisition has this timeout.
+    update_lock = dev.update_lock
+    client = dev.client
+    started = time.monotonic()
+    try:
+        async with asyncio.timeout(LOCK_WAIT_SECONDS):
+            await update_lock.acquire()
+    except TimeoutError:
+        return {**report, "status": "upstream_lock_timeout",
+                "lock_wait_seconds": round(time.monotonic() - started, 3)}
+    try:
+        report["lock_wait_seconds"] = round(time.monotonic() - started, 3)
+        if refresh_pack_voltages is not None:
+            pack_voltages = refresh_pack_voltages()
+        if (getattr(dev, "update_lock", None) is not update_lock
+                or getattr(dev, "client", None) is not client
+                or not pack_voltages or getattr(client, "connected", None) is not True):
             return {**report, "status": "no_healthy_shared_connection"}
         report["network_read"] = True
         report["requested_at"] = datetime.now(timezone.utc).isoformat()
@@ -60,7 +75,7 @@ async def probe_once(dev, address, pack_voltages):
             # Same existing client, same unit id, same upstream update lock.
             # tmodbus manages its own shared transport serialization and cooldown.
             # No client creation, connect, login, write or direct transport calls.
-            response = await dev.client.read_holding_registers(start_address=address, quantity=WORDS)
+            response = await client.read_holding_registers(start_address=address, quantity=WORDS)
             raw = getattr(response, "registers", response)
             words = list(raw)
         except Exception as exc:
@@ -73,6 +88,8 @@ async def probe_once(dev, address, pack_voltages):
             return report
         report["received_at"] = datetime.now(timezone.utc).isoformat()
         return {**report, **assess_words(words, pack_voltages)}
+    finally:
+        update_lock.release()
 
 
 def current_pack_voltages(hass, inverter):
@@ -136,7 +153,9 @@ def async_setup_cell_probe(hass):
             return {**report, "status":"cooldown_120s"}
         async with lock:
             sn,dev = matches[0]
-            result = await probe_once(dev, call.data.get("start_address", FIRST_ADDRESS), current_pack_voltages(hass, sn))
+            result = await probe_once(dev, call.data.get("start_address", FIRST_ADDRESS),
+                                      current_pack_voltages(hass, sn),
+                                      refresh_pack_voltages=lambda: current_pack_voltages(hass, sn))
             if result["network_read"]:
                 last_read = time.monotonic()
             return {**report, "selected_inverter": sn, **result}
